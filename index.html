@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teorema de Nyquist en Digitalización de Imágenes</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --panel: #111827;
+      --panel-2: #172033;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --line: rgba(255, 255, 255, 0.12);
+      --accent: #38bdf8;
+      --good: #22c55e;
+      --bad: #ef4444;
+      --shadow: 0 20px 55px rgba(0, 0, 0, 0.35);
+      --radius: 22px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(56, 189, 248, 0.18), transparent 34%),
+        radial-gradient(circle at bottom right, rgba(239, 68, 68, 0.13), transparent 30%),
+        var(--bg);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 28px;
+    }
+
+    .widget {
+      width: min(1280px, 100%);
+      background: rgba(17, 24, 39, 0.88);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      backdrop-filter: blur(16px);
+    }
+
+    header {
+      padding: 26px 28px 18px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.11), rgba(17, 24, 39, 0.08));
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.35rem, 2vw, 2.1rem);
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.98rem;
+      max-width: 880px;
+      line-height: 1.55;
+    }
+
+    .content {
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      gap: 22px;
+      padding: 22px;
+    }
+
+    .controls,
+    .stage-card,
+    .status-card {
+      background: linear-gradient(180deg, rgba(23, 32, 51, 0.96), rgba(13, 18, 31, 0.96));
+      border: 1px solid var(--line);
+      border-radius: 18px;
+    }
+
+    .controls {
+      padding: 20px;
+      align-self: start;
+    }
+
+    .control-group {
+      margin-bottom: 22px;
+    }
+
+    .control-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 9px;
+    }
+
+    label {
+      color: var(--text);
+      font-weight: 680;
+      font-size: 0.92rem;
+      line-height: 1.25;
+    }
+
+    .value-pill {
+      color: #dff7ff;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 0.82rem;
+      white-space: nowrap;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    select {
+      width: 100%;
+      color: var(--text);
+      background: #0b1220;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 11px 12px;
+      outline: none;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+
+    .nyquist-box {
+      margin-top: 12px;
+      padding: 16px;
+      border-radius: 16px;
+      background: rgba(3, 7, 18, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .nyquist-title {
+      margin: 0 0 9px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .formula {
+      margin: 0;
+      font-size: 0.92rem;
+      line-height: 1.55;
+    }
+
+    .status {
+      margin-top: 14px;
+      padding: 13px 14px;
+      border-radius: 14px;
+      font-weight: 760;
+      font-size: 0.94rem;
+      line-height: 1.35;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status::before {
+      content: "";
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      flex: 0 0 auto;
+    }
+
+    .status.good {
+      color: #dcfce7;
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.42);
+    }
+
+    .status.good::before {
+      background: var(--good);
+      box-shadow: 0 0 16px rgba(34, 197, 94, 0.9);
+    }
+
+    .status.bad {
+      color: #fee2e2;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.46);
+      animation: pulseAlert 0.88s infinite alternate;
+    }
+
+    .status.bad::before {
+      background: var(--bad);
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.95);
+    }
+
+    @keyframes pulseAlert {
+      from {
+        filter: saturate(1);
+        box-shadow: 0 0 0 rgba(239, 68, 68, 0);
+      }
+      to {
+        filter: saturate(1.5);
+        box-shadow: 0 0 28px rgba(239, 68, 68, 0.22);
+      }
+    }
+
+    .hint {
+      margin: 16px 0 0;
+      color: var(--muted);
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+
+    .canvases {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .stage-card {
+      padding: 16px;
+      min-width: 0;
+    }
+
+    .stage-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .stage-head h2 {
+      margin: 0;
+      font-size: 1rem;
+      letter-spacing: -0.01em;
+    }
+
+    .stage-head span {
+      color: var(--muted);
+      font-size: 0.78rem;
+      white-space: nowrap;
+    }
+
+    canvas {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      display: block;
+      border-radius: 16px;
+      background: #020617;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      image-rendering: auto;
+    }
+
+    .legend {
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 0.84rem;
+      line-height: 1.45;
+    }
+
+    .legend strong {
+      color: #dbeafe;
+      font-weight: 700;
+    }
+
+    .bottom-note {
+      margin-top: 18px;
+      padding: 14px 16px;
+      color: var(--muted);
+      background: rgba(3, 7, 18, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 16px;
+      font-size: 0.9rem;
+      line-height: 1.55;
+    }
+
+    .bottom-note b {
+      color: var(--text);
+    }
+
+    @media (max-width: 1000px) {
+      body {
+        align-items: flex-start;
+        padding: 16px;
+      }
+
+      .content {
+        grid-template-columns: 1fr;
+      }
+
+      .controls {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+      }
+
+      .control-group,
+      .nyquist-box,
+      .hint {
+        margin: 0;
+      }
+
+      .nyquist-box,
+      .hint {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .controls,
+      .canvases {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="widget" aria-label="Simulador interactivo del Teorema de Nyquist para imágenes">
+    <header>
+      <h1>Teorema de Nyquist aplicado al muestreo 2D de imágenes</h1>
+      <p class="subtitle">
+        Compara una imagen continua con su captura digital. Al reducir la resolución del sensor o aumentar la frecuencia espacial del patrón,
+        aparecen detalles falsos: aliasing y efecto muaré.
+      </p>
+    </header>
+
+    <section class="content">
+      <aside class="controls">
+        <div class="control-group">
+          <div class="control-row">
+            <label for="imageFreq">Frecuencia de la Imagen</label>
+            <span class="value-pill"><span id="imageFreqValue">20</span> Hz</span>
+          </div>
+          <input id="imageFreq" type="range" min="1" max="50" value="20" step="1" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="sampleFreq">Frecuencia de Muestreo<br />(Resolución del Sensor)</label>
+            <span class="value-pill"><span id="sampleFreqValue">60</span> px</span>
+          </div>
+          <input id="sampleFreq" type="range" min="2" max="100" value="60" step="1" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="patternType">Tipo de Patrón</label>
+          </div>
+          <select id="patternType">
+            <option value="vertical">Líneas Verticales</option>
+            <option value="checker">Patrón de Tablero de Ajedrez</option>
+            <option value="fresnel">Círculos concéntricos / Zona de Fresnel</option>
+          </select>
+        </div>
+
+        <div class="nyquist-box">
+          <p class="nyquist-title">Condición de Nyquist</p>
+          <p class="formula" id="nyquistText">
+            Frecuencia de Muestreo (Fs) = 60 | 2 · Frecuencia Máxima (2·Fmax) = 40
+          </p>
+          <div id="status" class="status good">Muestreo Correcto (Fiel a la realidad)</div>
+        </div>
+
+        <p class="hint">
+          Regla práctica: aumenta la frecuencia de la imagen o baja la resolución del sensor hasta que <strong>Fs ≤ 2·Fmax</strong>.
+          El canvas digital empezará a mostrar patrones que no existen en la imagen original.
+        </p>
+      </aside>
+
+      <section>
+        <div class="canvases">
+          <article class="stage-card">
+            <div class="stage-head">
+              <h2>Mundo Real / Imagen Original</h2>
+              <span>Patrón continuo</span>
+            </div>
+            <canvas id="originalCanvas" width="520" height="520"></canvas>
+            <p class="legend">
+              <strong>Cuadrícula azul:</strong> posiciones donde el sensor toma muestras. La imagen de fondo se calcula a alta definición.
+            </p>
+          </article>
+
+          <article class="stage-card">
+            <div class="stage-head">
+              <h2>Mundo Digital / Imagen Capturada</h2>
+              <span>Píxeles reconstruidos</span>
+            </div>
+            <canvas id="sampledCanvas" width="520" height="520"></canvas>
+            <p class="legend">
+              <strong>Celdas:</strong> cada píxel conserva solo el valor puntual capturado en su posición de muestreo.
+            </p>
+          </article>
+        </div>
+
+        <div class="bottom-note">
+          <b>Interpretación:</b> cuando la separación entre muestras es demasiado grande respecto al detalle de la escena, el sensor confunde
+          frecuencias espaciales altas con patrones de baja frecuencia. Por eso aparecen bandas falsas, inversión de líneas o muaré.
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const originalCanvas = document.getElementById("originalCanvas");
+      const sampledCanvas = document.getElementById("sampledCanvas");
+      const originalCtx = originalCanvas.getContext("2d", { willReadFrequently: false });
+      const sampledCtx = sampledCanvas.getContext("2d", { willReadFrequently: false });
+
+      const imageFreqSlider = document.getElementById("imageFreq");
+      const sampleFreqSlider = document.getElementById("sampleFreq");
+      const patternSelect = document.getElementById("patternType");
+      const imageFreqValue = document.getElementById("imageFreqValue");
+      const sampleFreqValue = document.getElementById("sampleFreqValue");
+      const nyquistText = document.getElementById("nyquistText");
+      const status = document.getElementById("status");
+
+      const W = originalCanvas.width;
+      const H = originalCanvas.height;
+      const TAU = Math.PI * 2;
+
+      let needsRender = true;
+      let animationStarted = false;
+
+      function clamp01(v) {
+        return Math.max(0, Math.min(1, v));
+      }
+
+      function grayscale(v) {
+        const c = Math.round(clamp01(v) * 255);
+        return [c, c, c, 255];
+      }
+
+      function patternValue(x, y, frequency, type) {
+        if (type === "vertical") {
+          return 0.5 + 0.5 * Math.sin(TAU * frequency * x);
+        }
+
+        if (type === "checker") {
+          const sx = Math.sin(TAU * frequency * x);
+          const sy = Math.sin(TAU * frequency * y);
+          return sx * sy >= 0 ? 0.92 : 0.08;
+        }
+
+        const dx = x - 0.5;
+        const dy = y - 0.5;
+        const r2 = dx * dx + dy * dy;
+        const vignette = Math.max(0.18, 1 - Math.sqrt(r2) * 1.08);
+        return (0.5 + 0.5 * Math.sin(TAU * frequency * 5.2 * r2)) * vignette;
+      }
+
+      function drawOriginal(frequency, samples, type) {
+        const image = originalCtx.createImageData(W, H);
+        const data = image.data;
+        let ptr = 0;
+
+        for (let py = 0; py < H; py++) {
+          const y = py / (H - 1);
+          for (let px = 0; px < W; px++) {
+            const x = px / (W - 1);
+            const [r, g, b, a] = grayscale(patternValue(x, y, frequency, type));
+            data[ptr++] = r;
+            data[ptr++] = g;
+            data[ptr++] = b;
+            data[ptr++] = a;
+          }
+        }
+
+        originalCtx.putImageData(image, 0, 0);
+        drawSamplingGrid(originalCtx, samples);
+      }
+
+      function drawSamplingGrid(ctx, samples) {
+        const stepX = W / samples;
+        const stepY = H / samples;
+
+        ctx.save();
+        ctx.lineWidth = samples > 55 ? 0.45 : 0.7;
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
+
+        for (let i = 0; i <= samples; i++) {
+          const x = Math.round(i * stepX) + 0.5;
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, H);
+          ctx.stroke();
+        }
+
+        for (let j = 0; j <= samples; j++) {
+          const y = Math.round(j * stepY) + 0.5;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(W, y);
+          ctx.stroke();
+        }
+
+        if (samples <= 55) {
+          ctx.fillStyle = "rgba(125, 211, 252, 0.72)";
+          for (let j = 0; j < samples; j++) {
+            for (let i = 0; i < samples; i++) {
+              const x = (i + 0.5) * stepX;
+              const y = (j + 0.5) * stepY;
+              ctx.beginPath();
+              ctx.arc(x, y, 1.45, 0, TAU);
+              ctx.fill();
+            }
+          }
+        }
+
+        ctx.restore();
+      }
+
+      function drawSampled(frequency, samples, type) {
+        sampledCtx.clearRect(0, 0, W, H);
+
+        const cellW = W / samples;
+        const cellH = H / samples;
+
+        for (let j = 0; j < samples; j++) {
+          const y = (j + 0.5) / samples;
+          const top = Math.floor(j * cellH);
+          const height = Math.ceil((j + 1) * cellH) - top;
+
+          for (let i = 0; i < samples; i++) {
+            const x = (i + 0.5) / samples;
+            const left = Math.floor(i * cellW);
+            const width = Math.ceil((i + 1) * cellW) - left;
+            const c = Math.round(patternValue(x, y, frequency, type) * 255);
+
+            sampledCtx.fillStyle = `rgb(${c}, ${c}, ${c})`;
+            sampledCtx.fillRect(left, top, width, height);
+          }
+        }
+
+        if (samples <= 70) {
+          sampledCtx.save();
+          sampledCtx.lineWidth = 0.45;
+          sampledCtx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+          for (let i = 0; i <= samples; i++) {
+            const x = Math.round(i * cellW) + 0.5;
+            sampledCtx.beginPath();
+            sampledCtx.moveTo(x, 0);
+            sampledCtx.lineTo(x, H);
+            sampledCtx.stroke();
+          }
+          for (let j = 0; j <= samples; j++) {
+            const y = Math.round(j * cellH) + 0.5;
+            sampledCtx.beginPath();
+            sampledCtx.moveTo(0, y);
+            sampledCtx.lineTo(W, y);
+            sampledCtx.stroke();
+          }
+          sampledCtx.restore();
+        }
+      }
+
+      function updateText(frequency, samples) {
+        imageFreqValue.textContent = frequency;
+        sampleFreqValue.textContent = samples;
+
+        const limit = 2 * frequency;
+        nyquistText.textContent = `Frecuencia de Muestreo (Fs) = ${samples} | 2 · Frecuencia Máxima (2·Fmax) = ${limit}`;
+
+        const isCorrect = samples > limit;
+        status.className = `status ${isCorrect ? "good" : "bad"}`;
+        status.textContent = isCorrect
+          ? "Muestreo Correcto (Fiel a la realidad)"
+          : "¡Aliasing Detectado! (Aparecen patrones falsos / Efecto Muaré)";
+      }
+
+      function render() {
+        needsRender = false;
+
+        const frequency = Number(imageFreqSlider.value);
+        const samples = Number(sampleFreqSlider.value);
+        const type = patternSelect.value;
+
+        updateText(frequency, samples);
+        drawOriginal(frequency, samples, type);
+        drawSampled(frequency, samples, type);
+      }
+
+      function tick() {
+        if (needsRender) {
+          render();
+        }
+        requestAnimationFrame(tick);
+      }
+
+      function requestRender() {
+        needsRender = true;
+        if (!animationStarted) {
+          animationStarted = true;
+          requestAnimationFrame(tick);
+        }
+      }
+
+      [imageFreqSlider, sampleFreqSlider, patternSelect].forEach((control) => {
+        control.addEventListener("input", requestRender, { passive: true });
+        control.addEventListener("change", requestRender, { passive: true });
+      });
+
+      requestRender();
+    })();
+  </script>
+</body>
+</html>
